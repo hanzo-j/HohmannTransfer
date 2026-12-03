@@ -5,6 +5,8 @@
 #include "physics/Hohmann.hpp"
 #include "physics/Integrator.hpp"
 
+#include "physics/CircularOrbit.hpp"
+
 #include "raylib.h"
 
 int main() {
@@ -25,6 +27,11 @@ int main() {
 
     double elapsedTime = 0.0;
     const double timeStep = DAY / 24.0;
+
+    bool running = false;
+
+    double simulationSpeed = 30.0;
+    double accumulator = 0.0;
 
     const double scale = 300.0 / r2;
 
@@ -47,19 +54,88 @@ int main() {
     SetTargetFPS(60);
 
     while (!WindowShouldClose()) {
-        for (int i=0; i < 12; ++i) {
-            if (elapsedTime >= solution.transferTime) break;
+        if (IsKeyPressed(KEY_SPACE)) {
+            if (elapsedTime < solution.transferTime) {
+                running = !running;
+            }
+        }
 
-            const double dt = std::min(
-                timeStep,
-                solution.transferTime - elapsedTime
+        if (IsKeyPressed(KEY_UP)) {
+            simulationSpeed = std::min(
+                simulationSpeed * 2.0, 240.0
             );
+        }
 
-            state = physics::rk4Step(state, dt, MU_SUN);
-            elapsedTime += dt;
+        if (IsKeyPressed(KEY_DOWN)) {
+            simulationSpeed = std::max(
+                simulationSpeed / 2.0, 1.0
+            );
+        }
 
+        if (IsKeyPressed(KEY_R)) {
+
+            state = {
+                {r1, 0.0},
+                {0.0, solution.transferVelocity1}
+            };
+
+            elapsedTime = 0.0;
+            accumulator = 0.0;
+            running = false;
+
+            trail.clear();
             trail.push_back(toScreen(state.position));
         }
+
+        if (running) {
+
+            accumulator += static_cast<double>(
+                GetFrameTime()
+            ) * simulationSpeed * DAY;
+
+            while (elapsedTime < solution.transferTime) {
+
+                const double dt = std::min(
+                    timeStep,
+                    solution.transferTime - elapsedTime
+                );
+
+                if (accumulator < dt)
+                    break;
+
+                state = physics::rk4Step(
+                    state, dt, MU_SUN
+                );
+
+                elapsedTime += dt;
+                accumulator -= dt;
+
+                trail.push_back(
+                    toScreen(state.position)
+                );
+            }
+
+            if (elapsedTime >= solution.transferTime) {
+                running = false;
+                accumulator = 0.0;
+            }
+        }
+
+        const physics::Vector2 earthPosition = physics::circularOrbitPosition(
+            r1,
+            MU_SUN,
+            0.0,
+            elapsedTime
+        );
+
+        const physics::Vector2 marsPosition = physics::circularOrbitPosition(
+            r2,
+            MU_SUN,
+            solution.phaseAngle,
+            elapsedTime
+        );
+
+        const double distanceToMars = (state.position - marsPosition).norm();
 
         BeginDrawing();
 
@@ -78,6 +154,28 @@ int main() {
         );
 
         DrawCircleV(centre, 12.0f, GOLD);
+
+        const ::Vector2 earthScreen = toScreen(earthPosition);
+        const ::Vector2 marsScreen = toScreen(marsPosition);
+
+        DrawCircleV(earthScreen, 7.0f, BLUE);
+        DrawCircleV(marsScreen, 6.0f, RED);
+
+        DrawText(
+            "Earth",
+            static_cast<int>(earthScreen.x) + 12,
+            static_cast<int>(earthScreen.y) - 8,
+            16,
+            BLUE
+        );
+
+        DrawText(
+            "Mars",
+            static_cast<int>(marsScreen.x) + 12,
+            static_cast<int>(marsScreen.y) - 8,
+            16, 
+            RED
+        );
 
         for (std::size_t i=1; i < trail.size(); ++i) {
             DrawLineV(trail[i - 1], trail[i], GREEN);
@@ -100,10 +198,38 @@ int main() {
             25, 90, 18, LIGHTGRAY
         );
 
+                DrawText(
+            TextFormat("Distance to Mars: %.3e km",
+                       distanceToMars / KM),
+            25, 115, 18, LIGHTGRAY
+        );
+
+        DrawText(
+            TextFormat("Playback: %.2f days/sec",
+                       simulationSpeed),
+            25, 140, 18, LIGHTGRAY
+        );
+
         if (elapsedTime >= solution.transferTime) {
+
             DrawText("TRANSFER COMPLETE",
-                     25, 125, 18, GREEN);
+                     25, 170, 18, GREEN);
+
+        } else if (running) {
+
+            DrawText("SIMULATION RUNNING",
+                     25, 170, 18, GREEN);
+
+        } else {
+
+            DrawText("SIMULATION PAUSED",
+                     25, 170, 18, GOLD);
         }
+
+        DrawText(
+            "SPACE: Play/Pause   R: Reset   UP/DOWN: Speed",
+            25, HEIGHT - 35, 16, GRAY
+        );
 
         EndDrawing();
     }
