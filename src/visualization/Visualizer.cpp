@@ -7,7 +7,13 @@
 
 #include "physics/CircularOrbit.hpp"
 
+#include "simulation/Mission.hpp"
+
 #include "raylib.h"
+
+bool keyRepeated(int key) {
+    return IsKeyPressed(key) || IsKeyPressedRepeat(key);
+}
 
 int main() {
     using namespace physics::constants;
@@ -20,10 +26,9 @@ int main() {
 
     const auto solution = physics::calculateHohmann(r1, r2, MU_SUN);
 
-    physics::OrbitalState state{
-        {r1, 0.0},
-        {0.0, solution.transferVelocity1}
-    };
+    simulation::MissionParameters parameters{};
+
+    physics::OrbitalState state = simulation::initialState(solution, parameters);
 
     double elapsedTime = 0.0;
     const double timeStep = DAY / 24.0;
@@ -54,6 +59,40 @@ int main() {
     SetTargetFPS(60);
 
     while (!WindowShouldClose()) {
+        if (!running && elapsedTime == 0.0) {
+
+            if (keyRepeated(KEY_A)) parameters.burnMultiplier -= 0.01;
+
+            if (keyRepeated(KEY_D)) parameters.burnMultiplier += 0.01;
+
+            if (keyRepeated(KEY_Q)) parameters.burnAngle -= DEG_TO_RAD;
+
+            if (keyRepeated(KEY_E)) parameters.burnAngle += DEG_TO_RAD;
+
+            if (keyRepeated(KEY_Z)) parameters.phaseOffset -= DEG_TO_RAD;
+
+            if (keyRepeated(KEY_X)) parameters.phaseOffset += DEG_TO_RAD;
+
+            if (IsKeyPressed(KEY_I)) parameters = {};
+
+            parameters.burnMultiplier = std::clamp(
+                parameters.burnMultiplier, 0.0, 2.0
+            );
+
+            parameters.burnAngle = std::clamp(
+                parameters.burnAngle,
+                -30.0 * DEG_TO_RAD,
+                 30.0 * DEG_TO_RAD
+            );
+
+            state = simulation::initialState(
+                solution, parameters
+            );
+
+            trail.clear();
+            trail.push_back(toScreen(state.position));
+        }
+
         if (IsKeyPressed(KEY_SPACE)) {
             if (elapsedTime < solution.transferTime) {
                 running = !running;
@@ -74,10 +113,7 @@ int main() {
 
         if (IsKeyPressed(KEY_R)) {
 
-            state = {
-                {r1, 0.0},
-                {0.0, solution.transferVelocity1}
-            };
+            state = simulation::initialState(solution, parameters);
 
             elapsedTime = 0.0;
             accumulator = 0.0;
@@ -131,7 +167,7 @@ int main() {
         const physics::Vector2 marsPosition = physics::circularOrbitPosition(
             r2,
             MU_SUN,
-            solution.phaseAngle,
+            simulation::targetPhaseAngle(solution, parameters),
             elapsedTime
         );
 
@@ -212,7 +248,7 @@ int main() {
 
         if (elapsedTime >= solution.transferTime) {
 
-            DrawText("TRANSFER COMPLETE",
+            DrawText("SIMULATION COMPLETE",
                      25, 170, 18, GREEN);
 
         } else if (running) {
@@ -229,6 +265,29 @@ int main() {
         DrawText(
             "SPACE: Play/Pause   R: Reset   UP/DOWN: Speed",
             25, HEIGHT - 35, 16, GRAY
+        );
+
+                DrawText(
+            TextFormat("Burn magnitude: %.0f%%",
+                parameters.burnMultiplier * 100.0),
+            25, 205, 18, LIGHTGRAY
+        );
+
+        DrawText(
+            TextFormat("Burn angle: %+.1f deg",
+                parameters.burnAngle * RAD_TO_DEG),
+            25, 230, 18, LIGHTGRAY
+        );
+
+        DrawText(
+            TextFormat("Phase offset: %+.1f deg",
+                parameters.phaseOffset * RAD_TO_DEG),
+            25, 255, 18, LIGHTGRAY
+        );
+
+        DrawText(
+            "A/D: Burn   Q/E: Angle   Z/X: Phase   I: Ideal",
+            25, HEIGHT - 60, 16, GRAY
         );
 
         EndDrawing();
