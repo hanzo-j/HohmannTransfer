@@ -1,0 +1,14 @@
+# Build artifacts
+build/
+*.exe
+*.o
+*.obj
+*.dll
+*.a
+
+# Editor configuration
+.vscode/
+
+# Operating system files
+.DS_Store
+Thumbs.db
