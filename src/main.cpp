@@ -3,9 +3,15 @@
 
 #include "physics/Constants.hpp"
 #include "physics/Hohmann.hpp"
+#include "physics/OrbitalElements.hpp"
 
 #include <algorithm>
 #include "physics/Integrator.hpp"
+
+#include "physics/CircularOrbit.hpp"
+#include "simulation/SimulationMetrics.hpp"
+
+#include "simulation/Simulation.hpp"
 
 int main() {
 
@@ -75,6 +81,28 @@ int main() {
         {0.0, solution.transferVelocity1}
     };
 
+    const OrbitalState initialMars = circularOrbitState(
+        r2,
+        MU_SUN,
+        solution.phaseAngle,
+        0.0
+    );
+
+    simulation::MetricsTracker tracker{
+        state,
+        initialMars,
+        MU_SUN
+    };
+
+    const OrbitalElements elements = calculateOrbitalElements(state, MU_SUN);
+
+    std::cout << "\nORBITAL ELEMENTS\n";
+    std::cout << "Eccentricity: " << elements.eccentricity << "\n";
+    std::cout << "Semi-major axis: " << elements.semiMajorAxis.value() / AU << " AU\n";
+    std::cout << "Periapsis: " << elements.periapsis / AU << " AU\n";
+    std::cout << "Apoapsis: " << elements.apoapsis.value() / AU << " AU\n";
+    std::cout << "Orbital period: " << elements.period.value() / DAY << " days\n";
+
     const double initialEnergy =
         specificEnergy(state, MU_SUN);
 
@@ -95,6 +123,15 @@ int main() {
 
         elapsedTime += dt;
         ++steps;
+
+        const OrbitalState mars = circularOrbitState(
+            r2,
+            MU_SUN,
+            solution.phaseAngle,
+            elapsedTime
+        );
+
+        tracker.update(state, mars, elapsedTime);
     }
 
     // Expected analytical arrival position.
@@ -130,6 +167,108 @@ int main() {
 
     std::cout << "Relative energy error: "
           << relativeEnergyError << "\n";
+
+    const auto& metrics = tracker.getMetrics();
+
+    std::cout << "\nSIMULATION METRICS\n";
+
+    std::cout << std::scientific << std::setprecision(10);
+
+    std::cout << "Final target separation: "
+            << metrics.distanceToTarget / KM
+            << " km\n";
+
+    std::cout << "Minimum target separation: "
+            << metrics.minimumDistance / KM
+            << " km\n";
+
+    std::cout << std::fixed << std::setprecision(4);
+
+    std::cout << "Closest approach time: "
+            << metrics.closestApproachTime / DAY
+            << " days\n";
+
+    std::cout << "Relative velocity at closest approach: "
+            << metrics.closestApproachVelocity / KM
+            << " km/s\n";
+
+    std::cout << std::scientific << std::setprecision(10);
+
+    if (metrics.maxRelativeEnergyError.has_value()) {
+
+        std::cout << "Maximum relative energy error: "
+                << metrics.maxRelativeEnergyError.value()
+                << "\n";
+    }
+
+    if (metrics.maxRelativeMomentumError.has_value()) {
+
+        std::cout << "Maximum relative angular momentum error: "
+                << metrics.maxRelativeMomentumError.value()
+                << "\n";
+    }
+
+    simulation::SimulationConfig config{};
+
+    config.termination.mode = simulation::TerminationMode::ClosestApproach;
+
+    simulation::Simulation sim(config);
+
+    int simulationSteps = 0;
+
+    while (sim.step()) {
+        ++simulationSteps;
+    }
+
+    const auto& result = sim.getMetrics();
+
+    std::cout << "\nSIMULATION ENGINE TEST\n";
+
+    std::cout << "Integration steps: "
+              << simulationSteps << "\n";
+
+    std::cout << std::fixed << std::setprecision(4);
+
+    std::cout << "Elapsed time: "
+              << sim.getElapsedTime() / DAY
+              << " days\n";
+
+    std::cout << std::scientific
+              << std::setprecision(10);
+
+    std::cout << "Final target separation: "
+              << result.distanceToTarget / KM
+              << " km\n";
+
+    std::cout << "Maximum relative energy error: "
+              << result.maxRelativeEnergyError.value()
+              << "\n";
+
+    std::cout << "Maximum relative momentum error: "
+              << result.maxRelativeMomentumError.value()
+              << "\n";
+
+    std::cout << "Minimum target separation: "
+          << result.minimumDistance / KM
+          << " km\n";
+
+    std::cout << std::fixed << std::setprecision(6);
+
+    std::cout << "Closest approach time: "
+            << result.closestApproachTime / DAY
+            << " days\n";
+
+    std::cout << "Termination reason: "
+          << simulation::terminationReasonToString(
+              sim.getTerminationReason()
+          )
+          << "\n";
+
+    std::cout << std::fixed << std::setprecision(10);
+
+    std::cout << "Closest approach time: "
+          << result.closestApproachTime / DAY
+          << " days\n";
 
     return 0;
 }
