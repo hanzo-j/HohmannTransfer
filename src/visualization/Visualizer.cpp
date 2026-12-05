@@ -17,6 +17,7 @@
 #include "raylib.h"
 #include "ui/Controls.hpp"
 #include "ui/Diagnostics.hpp"
+#include "ui/PlanetDropdown.hpp"
 
 #include "Camera2D.hpp"
 
@@ -53,7 +54,19 @@ namespace {
         "Planet and color catalogues must have equal sizes"
     );
 
-    enum class Playback { Ready, Running, Paused, Complete, Stopped };
+    enum class Playback { 
+        Ready, 
+        Running, 
+        Paused, 
+        Complete, 
+        Stopped 
+    };
+
+    enum class PlanetMenu {
+        None,
+        Departure,
+        Destination
+    };
 
     void drawOrbit(::Vector2 center,float radius,Color color) {
         for(int i = 0; i < 256; ++i) {
@@ -126,6 +139,8 @@ namespace {
 int main() {
     std::size_t departureIndex = 2;
     std::size_t destinationIndex = 3;
+
+    PlanetMenu planetMenu = PlanetMenu::None;
 
     simulation::MissionParameters parameters{};
 
@@ -267,21 +282,43 @@ int main() {
 
         if (ready && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             if (ui::hit(DEPARTURE_BUTTON)) {
-                departureIndex = nextPlanet(
-                    departureIndex,
-                    destinationIndex
-                );
+                planetMenu = planetMenu == PlanetMenu::Departure ? PlanetMenu::None : PlanetMenu::Departure;
             }
 
             else if (ui::hit(DESTINATION_BUTTON)) {
-                destinationIndex = nextPlanet(
-                    destinationIndex,
-                    departureIndex
-                );
+                planetMenu = planetMenu == PlanetMenu::Destination ? PlanetMenu::None : PlanetMenu::Destination;
+            }
+
+            else if (planetMenu != PlanetMenu::None) {
+                const bool selectingDeparture = planetMenu == PlanetMenu::Departure;
+
+                const Rectangle anchor = selectingDeparture ? DEPARTURE_BUTTON : DESTINATION_BUTTON;
+
+                const auto selected = ui::planetOptionAtMouse(anchor);
+
+                const std::size_t excluded = selectingDeparture ? destinationIndex : departureIndex;
+
+                if (!selected.has_value()) {
+                    planetMenu = PlanetMenu::None;
+                }
+
+                else if (selected.value() != excluded) {
+                    if (selectingDeparture) {
+                        departureIndex = selected.value();
+                    } else {
+                        destinationIndex = selected.value();
+                    }
+
+                    planetMenu = PlanetMenu::None;
+                }
             }
 
             config.r1 = physics::planets[departureIndex].orbitalRadius;
             config.r2 = physics::planets[destinationIndex].orbitalRadius;
+        }
+
+        if (!keyboardBlocked && IsKeyPressed(KEY_ESCAPE)) {
+            planetMenu = PlanetMenu::None;
         }
 
         if (ready) {
@@ -571,6 +608,7 @@ int main() {
         // Pass 2: user interface and playback toolbar.
 
         BeginDrawing();
+
         ClearBackground(ui::shell);
         ui::rounded({20,20,1160,810},0.04f,ui::panel,ui::border,3.0f);
         const char* title="HOHMANN TRANSFER SIMULATOR";
@@ -583,14 +621,14 @@ int main() {
         ui::textButton(
             DEPARTURE_BUTTON,
             font,
-            physics::planets[departureIndex].name,
+            std::string(physics::planets[departureIndex].name) + " v",
             editable
         );
 
         ui::textButton(
             DESTINATION_BUTTON,
             font,
-            physics::planets[destinationIndex].name,
+            std::string(physics::planets[destinationIndex].name) + " v",
             editable
         );
 
@@ -736,6 +774,30 @@ int main() {
                 808,
                 14,
                 ui::muted
+            );
+        }
+
+        if (playback != Playback::Ready) {
+            planetMenu = PlanetMenu::None;
+        }
+
+        if (planetMenu == PlanetMenu::Departure) {
+            ui::drawPlanetDropdown(
+                font,
+                DEPARTURE_BUTTON,
+                departureIndex,
+                destinationIndex,
+                planetColors
+            );
+        }
+
+        else if (planetMenu == PlanetMenu::Destination) {
+            ui::drawPlanetDropdown(
+                font,
+                DESTINATION_BUTTON,
+                destinationIndex,
+                departureIndex,
+                planetColors
             );
         }
 
