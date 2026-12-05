@@ -42,6 +42,33 @@ namespace ui {
         DrawRectangleRoundedLinesEx(r,roundness,12,thickness,stroke);
     }
 
+    inline void textButton(
+        Rectangle bounds,
+        Font font,
+        const std::string& label,
+        bool enabled = true
+    ) {
+        const bool hovered = enabled && hit(bounds);
+
+        const Color background = hovered ? purpleDark : field;
+
+        rounded(
+            bounds,
+            0.2f,
+            background,
+            hovered ? purple : border
+        );
+
+        centered(
+            font,
+            label,
+            bounds.x + bounds.width / 2.0f,
+            bounds.y + (bounds.height - 16.0f) / 2.0f,
+            16.0f,
+            enabled ? text : muted
+        );
+    }
+
     // Values are stored in display units: percent or degrees.
     struct ParameterControl {
         Rectangle track;
