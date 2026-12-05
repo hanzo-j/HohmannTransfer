@@ -12,3 +12,14 @@ build/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Python virtual environment
+.venv/
+
+# Python cache and temporary files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Temporary experimental output
+data/exporter_test.csv

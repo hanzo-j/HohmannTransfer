@@ -1,0 +1,30 @@
+HohmannTransfer v0.7 — dataset verification
+
+Raw inputs (record counts and SHA-256):
+  validation/baseline.csv: 2 | ff59700bbe0d53d0df94bd8c68dd3f0ee121ded743cd277b6af03da63e0a1978
+  convergence/earth_mars.csv: 14 | acde0af8693555c5a0da8ef764518c00fcf40a56f8794cf57b667eefad865286
+  sensitivity/burn_magnitude.csv: 41 | 9ceb7ee9368f8f1ac13fec76a92c265581550e1410820e4fdb4de90ca91bafe0
+  sensitivity/burn_angle.csv: 61 | 54ca9e474ba7d01d2fb828c1fcc52fe8dac278ac6eccdc4ae3efbf7ce8cdfb4d
+  sensitivity/phase_offset.csv: 61 | 1c5c0bac54938001c6fee9a34f625e8d83dcaebe33d51ab96021970152fbfcca
+  sensitivity/coupled_burn.csv: 2501 | aac620c59d307b1c0aac6af94056fceaa909153936af06f19daeedcff2330171
+  planetary/all_transfers.csv: 56 | 5f7c786eb9cab165368f7260f4f3ac0a5eba2d9ac67e3914ddf76b6aa88030dd
+position_error_km: first-six fit p=4.01664747, C=2.1393238e-20, R^2=0.999995457; minimum=6.022672e-07 at 2700 s
+velocity_error_km_s: first-six fit p=4.02963727, C=1.70157651e-27, R^2=0.999996178; minimum=7.85505045e-14 at 2700 s
+magnitude: first-search minimum greater than nominal arrival: 0
+angle: first-search minimum greater than nominal arrival: 6
+phase: first-search minimum greater than nominal arrival: 7
+Phase chord maximum absolute discrepancy: 7.19726086 mm
+Opposite-angle max difference, semi_major_axis_AU: 3.24185123e-14
+Opposite-angle max difference, eccentricity: 1.47659662e-14
+Opposite-angle max difference, periapsis_AU: 2.04281037e-14
+Opposite-angle max difference, apoapsis_AU: 4.84057239e-14
+Coupled grid: 2501 configurations; both cross-sections pass; first-search minimum greater than nominal: 140
+Coupled integration steps: 28218104
+Planetary analytical checks and reverse symmetry pass; steps: 7430546
+Largest relative position error: 5.76397322e-11
+Largest relative energy error: 5.44095724e-11
+Experiment records: 2736; simulations: 5400
+
+Notes: first-encounter search is not a global minimum search.
+Regression uses trials 1–6, chosen as the truncation-dominated regime.
+These checks validate exported data consistency, not physical realism or every intermediate state.
