@@ -20,6 +20,7 @@
 #include "ui/PlanetDropdown.hpp"
 
 #include "Camera2D.hpp"
+#include "Grid2D.hpp"
 
 namespace {
     using namespace physics::constants;
@@ -123,17 +124,6 @@ namespace {
 
         return TerminationMode::Nominal;
     }
-
-    std::size_t nextPlanet(
-        std::size_t current,
-        std::size_t excluded
-    ) {
-        do {
-            current = (current + 1) % physics::planets.size();
-        } while (current == excluded);
-
-        return current;
-    }
 }
 
 int main() {
@@ -195,14 +185,15 @@ int main() {
 
     const char* fontPath = "assets/fonts/Interface.ttf";
 
-    if (!FileExists(fontPath)) fontPath = "C:/Windows/Fonts/segoeui.ttf";
+    if (!FileExists(fontPath)) fontPath = "C:/Windows/Fonts/seguisb.ttf";
 
     if(FileExists(fontPath)) {
-        Font candidate = LoadFontEx(fontPath, 32, nullptr, 0);
+        Font candidate = LoadFontEx(fontPath, 20, nullptr, 0);
 
         if(candidate.texture.id != 0 && candidate.texture.id != titleFont.texture.id) {
             font = candidate; 
-            ownsFont=true;
+            ownsFont = true;
+
             SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
         }
     }
@@ -480,10 +471,15 @@ int main() {
 
         BeginTextureMode(target);
         ClearBackground(ui::viewport);
+        
 
-        for (int x = 13; x < VIEW_W; x += 40) DrawLine(x, 0, x, VIEW_H, Color{20, 28, 40, 255});
-
-        for (int y = 13; y < VIEW_H; y += 40) DrawLine(0, y, VIEW_W, y, Color{20, 28, 40, 255});
+        // Implementation of new grid-drawing system for the viewport
+        const double gridIntervalAU = visualization::drawWorldGrid(
+            center,
+            scale,
+            VIEW_W,
+            VIEW_H
+        );
 
         drawOrbit(
             center,
@@ -554,6 +550,15 @@ int main() {
 
         ui::right(font, status, VIEW_W - 14, 12, 15, statusColor);
 
+        ui::centered(
+            font,
+            "Grid: " + ui::number(gridIntervalAU, 0) + " AU",
+            VIEW_W / 2.0f,
+            10,
+            16,
+            ui::muted
+        );
+
         DrawRectangle(0, VIEW_H - 45, VIEW_W, 45, Color{10, 15, 25, 240});
 
         ui::textAt(font, "Speed: " + ui::number(state.velocity.norm() / KM, 4) + " km/s", 14, VIEW_H - 32, 17);
@@ -575,13 +580,51 @@ int main() {
                 VIEW_W - 350.0f,
                 48.0f,
                 336.0f,
-                380.0f
+                420.0f
             };
 
             ui::drawDiagnostics(
                 font,
                 diagnosticsBounds,
                 sim
+            );
+        }
+
+        const double rulerAU = gridIntervalAU;
+        const float rulerWidth = static_cast<float>(rulerAU * AU * scale);
+
+        const float rulerX = 14.0f;
+        const float rulerY = VIEW_H - 91.0f;
+
+        if (rulerWidth <= VIEW_W * 0.35f) {
+            DrawLineEx(
+                {rulerX, rulerY},
+                {rulerX + rulerWidth, rulerY},
+                2.0f,
+                ui::text
+            );
+
+            DrawLineEx(
+                {rulerX, rulerY - 3},
+                {rulerX, rulerY + 5},
+                2.0f,
+                ui::text
+            );
+
+            DrawLineEx(
+                {rulerX + rulerWidth, rulerY - 5},
+                {rulerX + rulerWidth, rulerY + 5},
+                2.0f,
+                ui::text
+            );
+
+            ui::centered(
+                font,
+                ui::number(rulerAU, 0) + " AU",
+                rulerX + rulerWidth / 2,
+                rulerY - 25,
+                16,
+                ui::text
             );
         }
 
@@ -691,41 +734,69 @@ int main() {
             );
         }
 
-        ui::rounded({44,112,254,153},0.07f,ui::panel,ui::border);
-        ui::textAt(font,"Departure delta-v",56,125,18,ui::muted);
-        ui::right(font,ui::number(std::abs(solution.deltaV1*parameters.burnMultiplier)/KM,4)+" km/s",286,151,24);
-        ui::textAt(font,"Planetary phase",56,197,18,ui::muted);
-        ui::right(font,ui::number(std::remainder(targetPhase,2*PI)*RAD_TO_DEG,3)+" deg",286,223,24);
-        burn.draw(font,editable); angle.draw(font,editable); phase.draw(font,editable);
-        ui::centered(font,"200%",85,277,14,ui::muted);
-        ui::centered(font,"0%",85,638,14,ui::muted);
-        ui::centered(font,"+30",173,323,15,ui::muted);
-        ui::centered(font,"-30",173,627,15,ui::muted);
-        ui::centered(font,"+180",262,323,15,ui::muted);
-        ui::centered(font,"-180",262,627,15,ui::muted);
-        DrawTextPro(font,"BURN DIRECTION",{141,600},{0,0},-90,14,1,ui::muted);
-        DrawTextPro(font,"PLANETARY PHASE OFFSET",{229,600},{0,0},-90,14,1,ui::muted);
-        ui::centered(font,"Burn %",85,704,14,ui::muted);
-        ui::centered(font,"Angle",173,704,14,ui::muted);
-        ui::centered(font,"Phase",262,704,14,ui::muted);
-        ui::centered(font,editable?"I: Restore ideal":"Reset to edit parameters",171,744,15,ui::muted);
-        ui::centered(font,editable?"Drag or type values":"Mission settings locked",171,765,14,ui::muted);
+        ui::rounded({44, 112, 254, 153}, 0.07f, ui::panel, ui::border);
 
-        ui::rounded(VIEW_FRAME,0.04f,ui::purpleDark,ui::purple,3.0f);
-        DrawTexturePro(target.texture,{0,0,static_cast<float>(VIEW_W),-static_cast<float>(VIEW_H)},VIEW_RECT,{0,0},0,WHITE);
+        ui::textAt(font, "Departure delta-v", 56, 125, 18, ui::muted);
+
+        ui::right(font, ui::number(std::abs(solution.deltaV1 * parameters.burnMultiplier) / KM, 4) + " km/s", 286, 151, 24);
+
+        ui::textAt(font, "Planetary phase", 56, 197, 18, ui::muted);
+
+        ui::right(font, ui::number(std::remainder(targetPhase, 2 * PI) * RAD_TO_DEG, 3) + " deg", 286, 223, 24);
+
+        burn.draw(font, editable); 
+        angle.draw(font, editable); 
+        phase.draw(font, editable);
+
+        ui::centered(font, "200%", 85, 277, 14, ui::muted);
+        ui::centered(font, "0%", 85, 638, 14, ui::muted);
+        ui::centered(font, "+30", 173, 323, 15, ui::muted);
+        ui::centered(font, "-30", 173, 627, 15, ui::muted);
+        ui::centered(font, "+180", 262, 323, 15, ui::muted);
+        ui::centered(font, "-180", 262, 627, 15, ui::muted);
+
+        DrawTextPro(font, "BURN DIRECTION", {141, 600}, {0, 0}, -90, 14, 1, ui::muted);
+        DrawTextPro(font, "PLANETARY PHASE OFFSET", {229, 600}, {0, 0}, -90, 14, 1, ui::muted);
+
+        ui::centered(font, "Burn %", 85, 704, 14, ui::muted);
+        ui::centered(font, "Angle", 173, 704, 14, ui::muted);
+        ui::centered(font, "Phase", 262, 704, 14, ui::muted);
+        
+        ui::centered(font, editable ? "I: Restore ideal" : "Reset to edit parameters", 171, 744, 15, ui::muted);
+        ui::centered(font, editable ? "Drag or type values" : "Mission settings locked", 171, 765, 14, ui::muted);
+
+        ui::rounded(VIEW_FRAME, 0.04f, ui::purpleDark, ui::purple, 3.0f);
+
+        DrawTexturePro(target.texture, {0, 0, static_cast<float>(VIEW_W), -static_cast<float>(VIEW_H)}, VIEW_RECT, {0, 0}, 0, WHITE);
+
         // Playback speed and time step are readouts, not text entry fields.
-        ui::textAt(font,"PLAYBACK",332,718,13,ui::muted);
-        ui::textAt(font,ui::number(simulationSpeed,0)+" days/s",332,737,20);
-        ui::textAt(font,"Up / Down",332,763,13,ui::muted);
-        ui::right(font,"INTEGRATION STEP",1150,718,13,ui::muted);
-        ui::right(font,timeStep>=3600?ui::number(timeStep/3600,2)+" h":ui::number(timeStep/60,1)+" min",1150,737,20);
-        ui::right(font,editable?"[ / ]   Before launch":"Reset to change",1150,763,13,ui::muted);
-        ui::transport(RESET,ui::TransportIcon::Reset);
-        ui::transport(PLAY,playback==Playback::Running?ui::TransportIcon::Pause:ui::TransportIcon::Play,true,playback!=Playback::Complete&&playback!=Playback::Stopped);
-        ui::transport(STOP,ui::TransportIcon::Stop,false,playback==Playback::Running||playback==Playback::Paused);
-        ui::centered(font,"R",673,773,12,ui::muted);
-        ui::centered(font,"SPACE",742,781,12,ui::muted);
-        ui::centered(font,"S",811,773,12,ui::muted);
+        ui::textAt(font, "PLAYBACK", 332, 718, 13, ui::muted);
+        ui::textAt(font, ui::number(simulationSpeed, 0) + " days/s", 332, 737, 20);
+        ui::textAt(font, "Up / Down", 332, 763, 13, ui::muted);
+        
+        ui::right(font, "INTEGRATION STEP", 1150, 718, 13, ui::muted);
+        ui::right(font, timeStep >= 3600 ? ui::number(timeStep / 3600, 2) + " h" : ui::number(timeStep / 60, 1) + " min", 1150, 737, 20);
+        ui::right(font, editable ? "[ / ]   Before launch" : "Reset to change", 1150, 763, 13, ui::muted);
+
+        ui::transport(RESET, ui::TransportIcon::Reset);
+
+        ui::transport(
+            PLAY, 
+            playback == Playback::Running ? ui::TransportIcon::Pause : ui::TransportIcon::Play,
+            true,
+            playback != Playback::Complete && playback != Playback::Stopped
+        );
+
+        ui::transport(
+            STOP,
+            ui::TransportIcon::Stop, 
+            false,
+            playback == Playback::Running || playback == Playback::Paused
+        );
+
+        ui::centered(font, "R", 673, 773, 12, ui::muted);
+        ui::centered(font, "SPACE", 742, 781, 12, ui::muted);
+        ui::centered(font, "S", 811, 773, 12, ui::muted);
         
         Rectangle progress{332, 799, 818, 5};
 

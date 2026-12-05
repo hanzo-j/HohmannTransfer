@@ -96,7 +96,7 @@ namespace ui {
         const auto& metrics = sim.getMetrics();
 
         constexpr float padding = 14.0f;
-        constexpr float rowHeight = 22.0f;
+        constexpr float rowHeight = 25.0f;
 
         DrawRectangleRounded(
             bounds,
