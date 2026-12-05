@@ -20,7 +20,9 @@
 #include "ui/PlanetDropdown.hpp"
 
 #include "Camera2D.hpp"
+#include "Camera3D.hpp"
 #include "Grid2D.hpp"
+#include "Renderer3D.hpp"
 
 namespace {
     using namespace physics::constants;
@@ -153,6 +155,9 @@ int main() {
     bool showDiagnostics = false;
 
     visualization::OrbitCamera2D camera{};
+    visualization::OrbitCamera3D orbitCamera3D{};
+
+    bool view3D = false;
 
     std::vector<physics::Vector2> trail{
         sim.getSpacecraft().position
@@ -248,14 +253,20 @@ int main() {
 
         const bool keyboardBlocked = wasEditing || burn.editing || angle.editing || phase.editing;
 
-        camera.update(VIEW_RECT, keyboardBlocked);
+        if (!keyboardBlocked && IsKeyPressed(KEY_F3)) {
+            view3D = !view3D;
+        }
+
+        if (!view3D) {
+            camera.update(VIEW_RECT, keyboardBlocked);
+        }
 
         if (!keyboardBlocked) {
             if (IsKeyPressed(KEY_F2)) {
                 showDiagnostics = !showDiagnostics;
             }
 
-            if (ui::repeated(KEY_UP)) simulationSpeed = std::min(240.0, simulationSpeed * 2.0);
+            if (ui::repeated(KEY_UP)) simulationSpeed = std::min(480.0, simulationSpeed * 2.0);
             if (ui::repeated(KEY_DOWN)) simulationSpeed = std::max(1.0, simulationSpeed / 2.0);
 
             if(ready) {
@@ -423,6 +434,18 @@ int main() {
         const double r1 = solution.r1;
         const double r2 = solution.r2;
 
+        const float sceneRadius = static_cast<float>(std::max(r1, r2) / AU);
+
+        if (view3D && planetMenu == PlanetMenu::None) {
+            orbitCamera3D.update(
+                VIEW_RECT,
+                keyboardBlocked,
+                sceneRadius
+            );
+        } else {
+            orbitCamera3D.cancelDrag();
+        }
+
         const auto departurePosition = physics::circularOrbitPosition(
             r1,
             config.mu,
@@ -471,93 +494,157 @@ int main() {
 
         BeginTextureMode(target);
         ClearBackground(ui::viewport);
-        
 
-        // Implementation of new grid-drawing system for the viewport
-        const double gridIntervalAU = visualization::drawWorldGrid(
-            center,
-            scale,
-            VIEW_W,
-            VIEW_H
-        );
+        double gridIntervalAU = 0.0;
 
-        drawOrbit(
-            center,
-            static_cast<float>(r1 * scale),
-            departureColor
-        );
+        if (view3D) {
+            const Camera3D camera3D = orbitCamera3D.GetCamera();
 
-        drawOrbit(
-            center,
-            static_cast<float>(r2 * scale),
-            destinationColor
-        );
+            visualization::drawScene3D(
+                camera3D,
+                
+                r1,
+                r2,
 
-        // Dashed analytical reference: eccentric anomaly from departure to arrival.
+                departurePosition,
+                destinationPosition,
+                state.position,
 
-        const double a = solution.semiMajorAxis, b = std::sqrt(r1 * r2), cx = (r1 - r2) / 2;
+                trail,
 
-        for(int i = 0; i < 120; i += 2) {
-            const double t1 = PI * i / 120, t2 = PI * (i + 1) / 120;
+                departureColor,
+                destinationColor,
+                ui::trajectory
+            );
 
-            DrawLineEx(
-                toScreen(
-                    {cx + a * std::cos(t1), b * std::sin(t1)}
-                ),
-                toScreen(
-                    {cx + a * std::cos(t2), b * std::sin(t2)}
-                ),
-                1.3f,
-                Color{133, 137, 152, 255}
+            const ::Vector2 departureLabel = GetWorldToScreenEx(
+                visualization::toWorld3D(departurePosition),
+                camera3D,
+                VIEW_W,
+                VIEW_H
+            );
+
+            const ::Vector2 destinationLabel = GetWorldToScreenEx(
+                visualization::toWorld3D(destinationPosition),
+                camera3D,
+                VIEW_W,
+                VIEW_H
+            );
+
+            ui::textAt(
+                font,
+                physics::planets[departureIndex].name,
+                departureLabel.x + 10,
+                departureLabel.y - 8,
+                16,
+                departureColor
+            );
+
+            ui::textAt(
+                font,
+                physics::planets[destinationIndex].name,
+                destinationLabel.x + 10,
+                destinationLabel.y - 8,
+                16,
+                destinationColor
             );
         }
+        else {
+            // Implementation of new grid-drawing system for the viewport
+            gridIntervalAU = visualization::drawWorldGrid(
+                center,
+                scale,
+                VIEW_W,
+                VIEW_H
+            );
 
-        for(std::size_t i = 1; i < trail.size(); ++i) DrawLineEx(toScreen(trail[i - 1]), toScreen(trail[i]), 1.7f, ui::trajectory);
+            drawOrbit(
+                center,
+                static_cast<float>(r1 * scale),
+                departureColor
+            );
 
-        const auto departureScreen = toScreen(departurePosition);
-        const auto destinationScreen = toScreen(destinationPosition);
-        const auto spacecraftScreen = toScreen(state.position);
+            drawOrbit(
+                center,
+                static_cast<float>(r2 * scale),
+                destinationColor
+            );
 
-        const float bodyScale = static_cast<float>(std::sqrt(camera.zoom));
+            // Dashed analytical reference: eccentric anomaly from departure to arrival.
 
-        DrawCircleV(center, 13.0f * bodyScale, GOLD);
+            const double a = solution.semiMajorAxis, b = std::sqrt(r1 * r2), cx = (r1 - r2) / 2;
 
-        DrawCircleV(departureScreen, 7.0f * bodyScale, departureColor);
-        DrawCircleV(destinationScreen, 6.0f * bodyScale, destinationColor);
-        DrawCircleV(spacecraftScreen, 4.0f, WHITE);
+            for(int i = 0; i < 120; i += 2) {
+                const double t1 = PI * i / 120, t2 = PI * (i + 1) / 120;
+
+                DrawLineEx(
+                    toScreen(
+                        {cx + a * std::cos(t1), b * std::sin(t1)}
+                    ),
+                    toScreen(
+                        {cx + a * std::cos(t2), b * std::sin(t2)}
+                    ),
+                    1.3f,
+                    Color{133, 137, 152, 255}
+                );
+            }
+
+            for(std::size_t i = 1; i < trail.size(); ++i) DrawLineEx(toScreen(trail[i - 1]), toScreen(trail[i]), 1.7f, ui::trajectory);
+
+            const auto departureScreen = toScreen(departurePosition);
+            const auto destinationScreen = toScreen(destinationPosition);
+            const auto spacecraftScreen = toScreen(state.position);
+
+            const float bodyScale = static_cast<float>(std::sqrt(camera.zoom));
+
+            DrawCircleV(center, 13.0f * bodyScale, GOLD);
+
+            DrawCircleV(departureScreen, 7.0f * bodyScale, departureColor);
+            DrawCircleV(destinationScreen, 6.0f * bodyScale, destinationColor);
+            DrawCircleV(spacecraftScreen, 4.0f, WHITE);
+
+            ui::textAt(
+                font,
+                physics::planets[departureIndex].name,
+                departureScreen.x + 10,
+                departureScreen.y - 8,
+                15,
+                departureColor
+            );
+
+            ui::textAt(
+                font,
+                physics::planets[destinationIndex].name,
+                destinationScreen.x + 10,
+                destinationScreen.y - 8,
+                15,
+                destinationColor
+            );
+
+            DrawRectangle(0, 0, VIEW_W, 39, Color{10, 15, 25, 240});
+        }
 
         ui::textAt(
             font,
-            physics::planets[departureIndex].name,
-            departureScreen.x + 10,
-            departureScreen.y - 8,
+            view3D ? "HELIOCENTRIC / 3D" : "HELIOCENTRIC / 2D",
+            14,
+            12,
             15,
-            departureColor
+            ui::muted
         );
-
-        ui::textAt(
-            font,
-            physics::planets[destinationIndex].name,
-            destinationScreen.x + 10,
-            destinationScreen.y - 8,
-            15,
-            destinationColor
-        );
-
-        DrawRectangle(0, 0, VIEW_W, 39, Color{10, 15, 25, 240});
-
-        ui::textAt(font, "HELIOCENTRIC / INERTIAL", 14, 12, 15, ui::muted);
 
         ui::right(font, status, VIEW_W - 14, 12, 15, statusColor);
 
-        ui::centered(
-            font,
-            "Grid: " + ui::number(gridIntervalAU, 0) + " AU",
-            VIEW_W / 2.0f,
-            10,
-            16,
-            ui::muted
-        );
+        if (!view3D) {
+            ui::centered(
+                font,
+                "Grid: " + ui::number(gridIntervalAU, 0) + " AU",
+                VIEW_W / 2.0f,
+                10,
+                16,
+                ui::muted
+            );
+        }
 
         DrawRectangle(0, VIEW_H - 45, VIEW_W, 45, Color{10, 15, 25, 240});
 
@@ -590,61 +677,80 @@ int main() {
             );
         }
 
-        const double rulerAU = gridIntervalAU;
-        const float rulerWidth = static_cast<float>(rulerAU * AU * scale);
+        if (!view3D) {
+            const double rulerAU = gridIntervalAU;
+            const float rulerWidth = static_cast<float>(rulerAU * AU * scale);
 
-        const float rulerX = 14.0f;
-        const float rulerY = VIEW_H - 91.0f;
+            const float rulerX = 14.0f;
+            const float rulerY = VIEW_H - 91.0f;
 
-        if (rulerWidth <= VIEW_W * 0.35f) {
-            DrawLineEx(
-                {rulerX, rulerY},
-                {rulerX + rulerWidth, rulerY},
-                2.0f,
-                ui::text
-            );
+            if (rulerWidth <= VIEW_W * 0.35f) {
+                DrawLineEx(
+                    {rulerX, rulerY},
+                    {rulerX + rulerWidth, rulerY},
+                    2.0f,
+                    ui::text
+                );
 
-            DrawLineEx(
-                {rulerX, rulerY - 3},
-                {rulerX, rulerY + 5},
-                2.0f,
-                ui::text
-            );
+                DrawLineEx(
+                    {rulerX, rulerY - 3},
+                    {rulerX, rulerY + 5},
+                    2.0f,
+                    ui::text
+                );
 
-            DrawLineEx(
-                {rulerX + rulerWidth, rulerY - 5},
-                {rulerX + rulerWidth, rulerY + 5},
-                2.0f,
-                ui::text
-            );
+                DrawLineEx(
+                    {rulerX + rulerWidth, rulerY - 5},
+                    {rulerX + rulerWidth, rulerY + 5},
+                    2.0f,
+                    ui::text
+                );
 
-            ui::centered(
+                ui::centered(
+                    font,
+                    ui::number(rulerAU, 0) + " AU",
+                    rulerX + rulerWidth / 2,
+                    rulerY - 25,
+                    16,
+                    ui::text
+                );
+            }
+
+            ui::right(
                 font,
-                ui::number(rulerAU, 0) + " AU",
-                rulerX + rulerWidth / 2,
-                rulerY - 25,
-                16,
-                ui::text
+                "Zoom: " + ui::number(camera.zoom, 2) + "x",
+                VIEW_W - 14,
+                VIEW_H - 65,
+                14,
+                ui::muted
+            );
+
+            ui::textAt(
+                font,
+                "Scroll: Zoom | RMB: Pan | C: Reset | F3: 3D",
+                14,
+                VIEW_H - 65,
+                14,
+                ui::muted
+            );
+        } else {
+            ui::textAt(
+                font,
+                "LMB: Rotate | RMB: Pan | Scroll: Zoom | C: Reset | F3: 2D",
+                14,
+                VIEW_H - 65,
+                16, ui::muted
+            );
+
+            ui::right(
+                font,
+                "Zoom: " + ui::number(3.82 * sceneRadius / orbitCamera3D.distance, 2) + "x",
+                VIEW_W - 14,
+                VIEW_H - 65,
+                14,
+                ui::muted
             );
         }
-
-        ui::right(
-            font,
-            "Zoom: " + ui::number(camera.zoom, 2) + "x",
-            VIEW_W - 14,
-            VIEW_H - 65,
-            14,
-            ui::muted
-        );
-
-        ui::textAt(
-            font,
-            "Scroll: Zoom | RMB: Pan | C: Reset camera",
-            14,
-            VIEW_H - 65,
-            14,
-            ui::muted
-        );
 
         EndTextureMode();
 
@@ -653,10 +759,17 @@ int main() {
         BeginDrawing();
 
         ClearBackground(ui::shell);
-        ui::rounded({20,20,1160,810},0.04f,ui::panel,ui::border,3.0f);
-        const char* title="HOHMANN TRANSFER SIMULATOR";
-        for(int dx=-2;dx<=2;++dx) for(int dy=-2;dy<=2;++dy)
-            if(dx*dx+dy*dy<=5) DrawTextEx(titleFont,title,{46.0f+dx,44.0f+dy},30,2,Color{70,30,119,255});
+
+        ui::rounded({20, 20, 1160, 810}, 0.04f, ui::panel, ui::border, 3.0f);
+
+        const char* title = "HOHMANN TRANSFER SIMULATOR";
+
+        for (int dx = -2; dx <= 2; ++dx) {
+            for (int dy = -2; dy <= 2; ++dy) {
+                if (dx * dx + dy * dy <= 5) DrawTextEx(titleFont, title, {46.0f + dx, 44.0f + dy}, 30, 2, Color{70, 30, 119, 255});
+            }
+        }
+
         DrawTextEx(titleFont,title,{46,44},30,2,ui::text);
 
         const auto& termination = config.termination;
