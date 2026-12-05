@@ -40,3 +40,16 @@ target_compile_options(HohmannVisualizer PRIVATE
     -Wextra
     -Wpedantic
 )
+
+# Automated scientific experiments
+add_executable(HohmannExperiments
+    src/analysis/ExperimentRunner.cpp
+)
+
+target_include_directories(HohmannExperiments PRIVATE src)
+
+target_compile_options(HohmannExperiments PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+)
