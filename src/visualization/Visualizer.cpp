@@ -493,7 +493,7 @@ int main() {
         // Pass 1: isolated orbital view. No UI coordinates enter the physics engine.
 
         BeginTextureMode(target);
-        ClearBackground(ui::viewport);
+        ClearBackground(view3D ? BLACK : ui::viewport);
 
         double gridIntervalAU = 0.0;
 
