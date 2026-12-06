@@ -523,7 +523,9 @@ int main() {
                 celestial,
 
                 departureIndex,
-                destinationIndex
+                destinationIndex,
+
+                elapsedTime
             );
 
             const ::Vector2 departureLabel = GetWorldToScreenEx(

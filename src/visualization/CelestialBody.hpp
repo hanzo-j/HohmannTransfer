@@ -8,6 +8,8 @@
 #include "raymath.h"
 #include "raylib.h"
 
+#include "PlanetVisuals.hpp"
+
 namespace visualization {
     class CelestialAssets {
         private:
@@ -69,8 +71,6 @@ namespace visualization {
 
                     return;
                 }
-
-                sphere.transform = MatrixRotateX(-std::numbers::pi_v<float> / 2.0f);
 
                 shader = LoadShader(
                     "assets/shaders/celestial.vert",
@@ -143,7 +143,8 @@ namespace visualization {
                     ::Vector3 position,
                     float radius,
                     Color fallbackColor,
-                    bool selfIlluminated = false
+                    bool selfIlluminated = false,
+                    Matrix orientation = MatrixIdentity()
                 ) {
                     if (!modelReady || textureIndex >= textures.size() || textures[textureIndex].id == 0) {
                         DrawSphereEx(
@@ -189,6 +190,11 @@ namespace visualization {
                         );
                     }
 
+                    sphere.transform = MatrixMultiply(
+                        sphereBaseOrientation(),
+                        orientation
+                    );
+
                     DrawModel(
                         sphere,
                         position,
@@ -211,13 +217,16 @@ namespace visualization {
                     std::size_t planetIndex,
                     ::Vector3 position,
                     float radius,
-                    Color fallbackColor
+                    Color fallbackColor,
+                    double elapsedTime
             ) {
                 drawBody(
                     planetIndex + 1,
                     position,
                     radius,
-                    fallbackColor
+                    fallbackColor,
+                    false,
+                    planetOrientation(planetIndex, elapsedTime)
                 );
             }
 

@@ -197,7 +197,9 @@ namespace visualization {
         CelestialAssets& celestial,
 
         std::size_t departureIndex,
-        std::size_t destinationIndex
+        std::size_t destinationIndex,
+
+        double elapsedTime
     ) {
         using physics::constants::AU;
 
@@ -205,6 +207,14 @@ namespace visualization {
         const float radius2 = static_cast<float>(r2 / AU);
 
         const float sceneRadius = std::max(radius1, radius2);
+
+        const auto bodyRadii = calculateBodyRadii(
+            radius1,
+            radius2,
+
+            departureIndex,
+            destinationIndex
+        );
 
         BeginMode3D(camera);
 
@@ -225,7 +235,7 @@ namespace visualization {
         );
 
         celestial.drawSun(
-            0.055f * sceneRadius
+            bodyRadii.sun
         );
 
         celestial.drawPlanet(
@@ -233,9 +243,11 @@ namespace visualization {
 
             toWorld3D(departure),
 
-            0.028f * sceneRadius,
+            bodyRadii.departure,
 
-            departureColor
+            departureColor,
+
+            elapsedTime
         );
 
         celestial.drawPlanet(
@@ -243,14 +255,16 @@ namespace visualization {
 
             toWorld3D(destination),
 
-            0.028f * sceneRadius,
+            bodyRadii.destination,
 
-            destinationColor
+            destinationColor,
+
+            elapsedTime
         );
 
         DrawSphereEx(
             toWorld3D(spacecraft),
-            0.014f * sceneRadius,
+            bodyRadii.spacecraft,
             16,
             16,
             WHITE
