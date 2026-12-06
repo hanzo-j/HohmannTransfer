@@ -181,7 +181,11 @@ int main() {
         return 1; 
     }
 
-    SetTextureFilter(target.texture,TEXTURE_FILTER_BILINEAR);
+    SetTextureFilter(target.texture, TEXTURE_FILTER_BILINEAR);
+
+    visualization::CelestialAssets celestial{};
+
+    celestial.load();
 
     Font titleFont = GetFontDefault();
     Font font = GetFontDefault();
@@ -514,7 +518,12 @@ int main() {
 
                 departureColor,
                 destinationColor,
-                ui::trajectory
+                ui::trajectory,
+
+                celestial,
+
+                departureIndex,
+                destinationIndex
             );
 
             const ::Vector2 departureLabel = GetWorldToScreenEx(
@@ -989,6 +998,8 @@ int main() {
     }
 
     if (ownsFont) UnloadFont(font);
+
+    celestial.unload();
 
     UnloadRenderTexture(target);
     CloseWindow();

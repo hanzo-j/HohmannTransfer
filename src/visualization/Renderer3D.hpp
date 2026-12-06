@@ -11,6 +11,8 @@
 #include "physics/Constants.hpp"
 #include "physics/Vector2.hpp"
 
+#include "CelestialBody.hpp"
+
 namespace visualization {
     inline Vector3 toWorld3D(
         const physics::Vector2& position
@@ -190,7 +192,12 @@ namespace visualization {
 
         Color departureColor,
         Color destinationColor,
-        Color trajectoryColor
+        Color trajectoryColor,
+
+        CelestialAssets& celestial,
+
+        std::size_t departureIndex,
+        std::size_t destinationIndex
     ) {
         using physics::constants::AU;
 
@@ -217,27 +224,27 @@ namespace visualization {
             trajectoryColor
         );
 
-        DrawSphereEx(
-            {0.0f, 0.0f, 0.0f},
-            0.055f * sceneRadius,
-            32,
-            32,
-            GOLD
+        celestial.drawSun(
+            0.055f * sceneRadius
         );
 
-        DrawSphereEx(
+        celestial.drawPlanet(
+            departureIndex,
+
             toWorld3D(departure),
+
             0.028f * sceneRadius,
-            24,
-            24,
+
             departureColor
         );
 
-        DrawSphereEx(
+        celestial.drawPlanet(
+            destinationIndex,
+
             toWorld3D(destination),
+
             0.028f * sceneRadius,
-            24,
-            24,
+
             destinationColor
         );
 
