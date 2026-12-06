@@ -13,6 +13,8 @@
 
 #include "CelestialBody.hpp"
 
+#include "ViewOptions.hpp"
+
 namespace visualization {
     inline Vector3 toWorld3D(
         const physics::Vector2& position
@@ -199,7 +201,9 @@ namespace visualization {
         std::size_t departureIndex,
         std::size_t destinationIndex,
 
-        double elapsedTime
+        double elapsedTime,
+
+        const ViewOptions& options
     ) {
         using physics::constants::AU;
 
@@ -218,21 +222,27 @@ namespace visualization {
 
         BeginMode3D(camera);
 
-        drawGrid3D(sceneRadius);
+        if (options.grid) drawGrid3D(sceneRadius);
 
-        drawOrbit3D(radius1, departureColor);
-        drawOrbit3D(radius2, destinationColor);
+        if (options.orbits) {
+            drawOrbit3D(radius1, departureColor);
+            drawOrbit3D(radius2, destinationColor);
+        }
 
-        drawReferenceTransfer3D(
-            r1,
-            r2,
-            Color{133, 137, 152, 255}
-        );
+        if (options.reference) {
+            drawReferenceTransfer3D(
+                r1,
+                r2,
+                Color{133, 137, 152, 255}
+            );
+        }
 
-        drawTrail3D(
-            trail,
-            trajectoryColor
-        );
+        if (options.trail) {
+            drawTrail3D(
+                trail,
+                trajectoryColor
+            );
+        }
 
         celestial.drawSun(
             bodyRadii.sun

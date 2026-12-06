@@ -24,6 +24,9 @@
 #include "Grid2D.hpp"
 #include "Renderer3D.hpp"
 
+#include "Starfield.hpp"
+#include "ViewOptions.hpp"
+
 namespace {
     using namespace physics::constants;
 
@@ -69,6 +72,14 @@ namespace {
         None,
         Departure,
         Destination
+    };
+
+    enum class CameraFocus {
+        Free,
+        Sun,
+        Departure,
+        Destination,
+        Spacecraft
     };
 
     void drawOrbit(::Vector2 center,float radius,Color color) {
@@ -158,6 +169,10 @@ int main() {
     visualization::OrbitCamera3D orbitCamera3D{};
 
     bool view3D = false;
+
+    CameraFocus cameraFocus = CameraFocus::Free;
+
+    visualization::ViewOptions viewOptions{};
 
     std::vector<physics::Vector2> trail{
         sim.getSpacecraft().position
@@ -257,8 +272,34 @@ int main() {
 
         const bool keyboardBlocked = wasEditing || burn.editing || angle.editing || phase.editing;
 
+        viewOptions.update(
+            keyboardBlocked || planetMenu != PlanetMenu::None
+        );
+
         if (!keyboardBlocked && IsKeyPressed(KEY_F3)) {
             view3D = !view3D;
+        }
+
+        if (view3D && !keyboardBlocked && planetMenu == PlanetMenu::None && IsKeyPressed(KEY_F4)) {
+            switch (cameraFocus) {
+                case CameraFocus::Free:
+                    cameraFocus = CameraFocus::Sun;
+                    break;
+                case CameraFocus::Sun:
+                    cameraFocus = CameraFocus::Departure;
+                    break;
+                case CameraFocus::Departure:
+                    cameraFocus = CameraFocus::Destination;
+                    break;
+                case CameraFocus::Destination:
+                    cameraFocus = CameraFocus::Spacecraft;
+                    break;
+                case CameraFocus::Spacecraft:
+                    cameraFocus = CameraFocus::Free;
+                    break;
+            }
+
+            orbitCamera3D.cancelDrag();
         }
 
         if (!view3D) {
@@ -464,6 +505,37 @@ int main() {
 
         const auto destinationPosition = sim.getTarget().position;
 
+        if (view3D) {
+            
+            switch (cameraFocus) {
+                case CameraFocus::Free:
+                    break;
+                case CameraFocus::Sun:
+                    orbitCamera3D.target = {
+                        0.0f, 0.0f, 0.0f
+                    };
+                    break;
+                case CameraFocus::Departure:
+                    orbitCamera3D.target =
+                        visualization::toWorld3D(
+                            departurePosition
+                        );
+                    break;
+                case CameraFocus::Destination:
+                    orbitCamera3D.target =
+                        visualization::toWorld3D(
+                            destinationPosition
+                        );
+                    break;
+                case CameraFocus::Spacecraft:
+                    orbitCamera3D.target =
+                        visualization::toWorld3D(
+                            state.position
+                        );
+                    break;
+            }
+        }
+
         const double distance = metrics.distanceToTarget;
 
         const ::Vector2 center{
@@ -504,6 +576,15 @@ int main() {
         if (view3D) {
             const Camera3D camera3D = orbitCamera3D.GetCamera();
 
+            if (viewOptions.stars) {
+                visualization::drawStarfield(
+                    camera3D,
+
+                    VIEW_W,
+                    VIEW_H
+                );
+            }
+
             visualization::drawScene3D(
                 camera3D,
                 
@@ -525,82 +606,123 @@ int main() {
                 departureIndex,
                 destinationIndex,
 
-                elapsedTime
+                elapsedTime,
+
+                viewOptions
             );
 
-            const ::Vector2 departureLabel = GetWorldToScreenEx(
-                visualization::toWorld3D(departurePosition),
-                camera3D,
-                VIEW_W,
-                VIEW_H
-            );
+            if (viewOptions.labels) {
+                const ::Vector2 departureLabel = GetWorldToScreenEx(
+                    visualization::toWorld3D(departurePosition),
+                    camera3D,
+                    VIEW_W,
+                    VIEW_H
+                );
 
-            const ::Vector2 destinationLabel = GetWorldToScreenEx(
-                visualization::toWorld3D(destinationPosition),
-                camera3D,
-                VIEW_W,
-                VIEW_H
-            );
+                const ::Vector2 destinationLabel = GetWorldToScreenEx(
+                    visualization::toWorld3D(destinationPosition),
+                    camera3D,
+                    VIEW_W,
+                    VIEW_H
+                );
 
-            ui::textAt(
-                font,
-                physics::planets[departureIndex].name,
-                departureLabel.x + 10,
-                departureLabel.y - 8,
-                16,
-                departureColor
-            );
+                ui::textAt(
+                    font,
+                    physics::planets[departureIndex].name,
+                    departureLabel.x + 10,
+                    departureLabel.y - 8,
+                    16,
+                    departureColor
+                );
 
-            ui::textAt(
-                font,
-                physics::planets[destinationIndex].name,
-                destinationLabel.x + 10,
-                destinationLabel.y - 8,
-                16,
-                destinationColor
-            );
+                ui::textAt(
+                    font,
+                    physics::planets[destinationIndex].name,
+                    destinationLabel.x + 10,
+                    destinationLabel.y - 8,
+                    16,
+                    destinationColor
+                );
+            }
         }
         else {
             // Implementation of new grid-drawing system for the viewport
-            gridIntervalAU = visualization::drawWorldGrid(
-                center,
-                scale,
-                VIEW_W,
-                VIEW_H
-            );
-
-            drawOrbit(
-                center,
-                static_cast<float>(r1 * scale),
-                departureColor
-            );
-
-            drawOrbit(
-                center,
-                static_cast<float>(r2 * scale),
-                destinationColor
-            );
-
-            // Dashed analytical reference: eccentric anomaly from departure to arrival.
-
-            const double a = solution.semiMajorAxis, b = std::sqrt(r1 * r2), cx = (r1 - r2) / 2;
-
-            for(int i = 0; i < 120; i += 2) {
-                const double t1 = PI * i / 120, t2 = PI * (i + 1) / 120;
-
-                DrawLineEx(
-                    toScreen(
-                        {cx + a * std::cos(t1), b * std::sin(t1)}
-                    ),
-                    toScreen(
-                        {cx + a * std::cos(t2), b * std::sin(t2)}
-                    ),
-                    1.3f,
-                    Color{133, 137, 152, 255}
+            if (viewOptions.grid) {
+                gridIntervalAU = visualization::drawWorldGrid(
+                    center,
+                    scale,
+                    VIEW_W,
+                    VIEW_H
                 );
             }
 
-            for(std::size_t i = 1; i < trail.size(); ++i) DrawLineEx(toScreen(trail[i - 1]), toScreen(trail[i]), 1.7f, ui::trajectory);
+            else if (view3D) {
+                std::string focusName;
+
+                switch (cameraFocus) {
+                    case CameraFocus::Free:
+                        focusName = "Free";
+                        break;
+                    case CameraFocus::Sun:
+                        focusName = "Sun";
+                        break;
+                    case CameraFocus::Departure:
+                        focusName = physics::planets[departureIndex].name;
+                        break;
+                    case CameraFocus::Destination:
+                        focusName = physics::planets[destinationIndex].name;
+                        break;
+                    case CameraFocus::Spacecraft:
+                        focusName = "Spacecraft";
+                        break;
+                }
+
+                ui::centered(
+                    font,
+                    "Focus: " + focusName,
+                    VIEW_W / 2.0f,
+                    10,
+                    16,
+                    ui::muted
+                );
+            }
+
+            if (viewOptions.orbits) {
+                drawOrbit(
+                    center,
+                    static_cast<float>(r1 * scale),
+                    departureColor
+                );
+
+                drawOrbit(
+                    center,
+                    static_cast<float>(r2 * scale),
+                    destinationColor
+                );
+            }
+
+            // Dashed analytical reference: eccentric anomaly from departure to arrival.
+
+            if (viewOptions.reference) {
+                const double a = solution.semiMajorAxis, b = std::sqrt(r1 * r2), cx = (r1 - r2) / 2;
+
+                for(int i = 0; i < 120; i += 2) {
+                    const double t1 = PI * i / 120, t2 = PI * (i + 1) / 120;
+
+                    DrawLineEx(
+                        toScreen(
+                            {cx + a * std::cos(t1), b * std::sin(t1)}
+                        ),
+                        toScreen(
+                            {cx + a * std::cos(t2), b * std::sin(t2)}
+                        ),
+                        1.3f,
+                        Color{133, 137, 152, 255}
+                    );
+                }
+            }
+
+            if (viewOptions.trail) for(std::size_t i = 1; i < trail.size(); ++i) DrawLineEx(toScreen(trail[i - 1]), toScreen(trail[i]), 1.7f, ui::trajectory);
 
             const auto departureScreen = toScreen(departurePosition);
             const auto destinationScreen = toScreen(destinationPosition);
@@ -614,23 +736,25 @@ int main() {
             DrawCircleV(destinationScreen, 6.0f * bodyScale, destinationColor);
             DrawCircleV(spacecraftScreen, 4.0f, WHITE);
 
-            ui::textAt(
-                font,
-                physics::planets[departureIndex].name,
-                departureScreen.x + 10,
-                departureScreen.y - 8,
-                15,
-                departureColor
-            );
+            if (viewOptions.labels) {
+                ui::textAt(
+                    font,
+                    physics::planets[departureIndex].name,
+                    departureScreen.x + 10,
+                    departureScreen.y - 8,
+                    15,
+                    departureColor
+                );
 
-            ui::textAt(
-                font,
-                physics::planets[destinationIndex].name,
-                destinationScreen.x + 10,
-                destinationScreen.y - 8,
-                15,
-                destinationColor
-            );
+                ui::textAt(
+                    font,
+                    physics::planets[destinationIndex].name,
+                    destinationScreen.x + 10,
+                    destinationScreen.y - 8,
+                    15,
+                    destinationColor
+                );
+            }
 
             DrawRectangle(0, 0, VIEW_W, 39, Color{10, 15, 25, 240});
         }
@@ -646,7 +770,7 @@ int main() {
 
         ui::right(font, status, VIEW_W - 14, 12, 15, statusColor);
 
-        if (!view3D) {
+        if (!view3D && viewOptions.grid) {
             ui::centered(
                 font,
                 "Grid: " + ui::number(gridIntervalAU, 0) + " AU",
@@ -673,6 +797,17 @@ int main() {
 
         ui::right(font, dist, VIEW_W - 14, VIEW_H - 32, 17);
 
+        ui::textAt(
+            font,
+            view3D
+                ? "B: Stars | G: Grid | O: Orbits | H: Ref | T: Trail | L: Labels"
+                : "G: Grid | O: Orbits | H: Ref | T: Trail | L: Labels",
+            14,
+            45,
+            14,
+            ui::muted
+        );
+
         if (showDiagnostics) {
             const Rectangle diagnosticsBounds{
                 VIEW_W - 350.0f,
@@ -695,7 +830,7 @@ int main() {
             const float rulerX = 14.0f;
             const float rulerY = VIEW_H - 91.0f;
 
-            if (rulerWidth <= VIEW_W * 0.35f) {
+            if (viewOptions.grid && rulerWidth <= VIEW_W * 0.35f) {
                 DrawLineEx(
                     {rulerX, rulerY},
                     {rulerX + rulerWidth, rulerY},
