@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(
     HohmannTransfer
-    VERSION 0.1.0
+    VERSION 1.0.0
     DESCRIPTION "Numerical Simulation of Hohmann Orbital Transfers"
     LANGUAGES CXX
 )

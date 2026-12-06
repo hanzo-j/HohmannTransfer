@@ -23,3 +23,7 @@ __pycache__/
 
 # Temporary experimental output
 data/exporter_test.csv
+
+# Release build and distribution output
+build-release/
+dist/
