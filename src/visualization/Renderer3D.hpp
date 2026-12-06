@@ -270,6 +270,50 @@ namespace visualization {
             WHITE
         );
 
+        constexpr std::size_t earthIndex = 2;
+
+        if (departureIndex == earthIndex) {
+            celestial.drawEarthEffects(
+                toWorld3D(departure),
+
+                bodyRadii.departure,
+
+                elapsedTime,
+
+                camera.position
+            );
+        }
+
+        if (destinationIndex == earthIndex) {
+            celestial.drawEarthEffects(
+                toWorld3D(destination),
+
+                bodyRadii.destination,
+
+                elapsedTime,
+
+                camera.position
+            );
+        }
+
+        constexpr std::size_t saturnIndex = 5;
+
+        if (departureIndex == saturnIndex) {
+            celestial.drawSaturnRings(
+                toWorld3D(departure),
+
+                bodyRadii.departure
+            );
+        }
+
+        if (destinationIndex == saturnIndex) {
+            celestial.drawSaturnRings(
+                toWorld3D(destination),
+
+                bodyRadii.destination
+            );
+        }
+
         EndMode3D();
     }
 }
