@@ -656,37 +656,6 @@ int main() {
                 );
             }
 
-            else if (view3D) {
-                std::string focusName;
-
-                switch (cameraFocus) {
-                    case CameraFocus::Free:
-                        focusName = "Free";
-                        break;
-                    case CameraFocus::Sun:
-                        focusName = "Sun";
-                        break;
-                    case CameraFocus::Departure:
-                        focusName = physics::planets[departureIndex].name;
-                        break;
-                    case CameraFocus::Destination:
-                        focusName = physics::planets[destinationIndex].name;
-                        break;
-                    case CameraFocus::Spacecraft:
-                        focusName = "Spacecraft";
-                        break;
-                }
-
-                ui::centered(
-                    font,
-                    "Focus: " + focusName,
-                    VIEW_W / 2.0f,
-                    10,
-                    16,
-                    ui::muted
-                );
-            }
-
             if (viewOptions.orbits) {
                 drawOrbit(
                     center,
@@ -781,6 +750,37 @@ int main() {
             );
         }
 
+        else if (view3D) {
+                std::string focusName;
+
+                switch (cameraFocus) {
+                    case CameraFocus::Free:
+                        focusName = "Free";
+                        break;
+                    case CameraFocus::Sun:
+                        focusName = "Sun";
+                        break;
+                    case CameraFocus::Departure:
+                        focusName = physics::planets[departureIndex].name;
+                        break;
+                    case CameraFocus::Destination:
+                        focusName = physics::planets[destinationIndex].name;
+                        break;
+                    case CameraFocus::Spacecraft:
+                        focusName = "Spacecraft";
+                        break;
+                }
+
+                ui::centered(
+                    font,
+                    "Focus: " + focusName,
+                    VIEW_W / 2.0f,
+                    10,
+                    16,
+                    ui::muted
+                );
+            }
+
         DrawRectangle(0, VIEW_H - 45, VIEW_W, 45, Color{10, 15, 25, 240});
 
         ui::textAt(font, "Speed: " + ui::number(state.velocity.norm() / KM, 4) + " km/s", 14, VIEW_H - 32, 17);
@@ -873,7 +873,7 @@ int main() {
 
             ui::textAt(
                 font,
-                "Scroll: Zoom | RMB: Pan | C: Reset | F3: 3D",
+                "Scroll: Zoom | RMB: Pan | C: Reset | F3: 3D | F4: Focus",
                 14,
                 VIEW_H - 65,
                 14,

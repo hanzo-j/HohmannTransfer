@@ -25,21 +25,26 @@ target_compile_options(HohmannTransfer PRIVATE
     -Wpedantic
 )
 
-find_package(raylib CONFIG REQUIRED)
+option(BUILD_VISUALIZER "Build the graphical simulator" ON)
 
-add_executable(HohmannVisualizer
-    src/visualization/Visualizer.cpp
-)
+if(BUILD_VISUALIZER)
+    find_package(raylib CONFIG REQUIRED)
 
-target_include_directories(HohmannVisualizer PRIVATE src)
+    add_executable(HohmannVisualizer
+        src/visualization/Visualizer.cpp
+    )
 
-target_link_libraries(HohmannVisualizer PRIVATE raylib)
+    target_include_directories(HohmannVisualizer PRIVATE src)
 
-target_compile_options(HohmannVisualizer PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
-)
+    target_link_libraries(HohmannVisualizer PRIVATE raylib)
+
+    target_compile_options(HohmannVisualizer PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+    )
+
+endif()
 
 # Automated scientific experiments
 add_executable(HohmannExperiments
@@ -53,3 +58,14 @@ target_compile_options(HohmannExperiments PRIVATE
     -Wextra
     -Wpedantic
 )
+
+include(CTest)
+
+if(BUILD_TESTING)
+    foreach(test_name IN ITEMS PhysicsTest SimulationTest AnalysisTest)
+        add_executable(${test_name} tests/${test_name}.cpp)
+        target_include_directories(${test_name} PRIVATE src)
+        target_compile_options(${test_name} PRIVATE -Wall -Wextra -Wpedantic)
+        add_test(NAME ${test_name} COMMAND ${test_name})
+    endforeach()
+endif()
