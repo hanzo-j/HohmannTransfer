@@ -147,9 +147,9 @@ CMakeLists.txt      Build configuration
 
 ## Scope and limitations
 
-The dynamics are **planar, heliocentric two-body dynamics**, not a full three-dimensional ephemeris or mission-planning model. The 3D view renders the same planar physical state in perspective but does not simulate three-dimensional orbital mechanics. Planetary paths are circular and coplanar; planetary gravity, finite thrust, launch and capture dynamics, plane changes and perturbations are omitted. Arrival velocity matching is an analytical or hypothetical impulse, not a propagated capture manoeuvre.
+The dynamics are **planar, heliocentric two-body dynamics**. The 3D view renders the same planar physical state in perspective but does not simulate three-dimensional orbital mechanics. Planetary paths are circular and coplanar; planetary gravity, finite thrust, launch and capture dynamics, plane changes and perturbations are omitted. Arrival velocity matching is an analytical or hypothetical impulse, not a propagated capture maneuver.
 
-The closest-approach search reports the first detected local minimum within its search horizon, not a global optimum; coarse steps may miss events. Errors in numerical validation are errors relative to the simplified mathematical model, not estimates of real mission navigation accuracy. The rendering uses exaggerated body radii, simplified lighting and atmospheric effects, approximate spin phases and a synthetic starfield. Long free-propagation sessions accumulate trajectory history.
+The closest-approach search reports the first detected local minimum within its search horizon, not a global optimum; coarse steps may miss events. Errors in numerical validation are errors relative to the simplified mathematical model. The rendering uses exaggerated body radii, simplified lighting and atmospheric effects, approximate spin phases and a synthetic starfield. Long free-propagation sessions accumulate trajectory history.
 
 ## Credits and attribution
 
