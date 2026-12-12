@@ -159,3 +159,22 @@ The closest-approach search reports the first detected local minimum within its 
 - Scientific analysis: NumPy, pandas and Matplotlib.
 
 Third-party asset and dependency licenses remain separate from the project's source-code license. No new source-code license is granted by this README.
+
+## License
+
+The original source code and associated software documentation of the Hohmann Transfer Simulator are licensed under the MIT License.
+
+Copyright (c) 2026 Hanzo J.
+
+See [LICENSE](LICENSE) for the full license text.
+
+### Third-Party Assets
+
+Planetary and solar textures are provided by
+[Solar System Scope](https://www.solarsystemscope.com/textures/) under the [Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/).
+
+These assets retain their original license and are not relicensed under the MIT License.
+
+See [texture attribution](assets/textures/ATTRIBUTION.md) for further details.
+
+Third-party software dependencies retain their respective licenses.

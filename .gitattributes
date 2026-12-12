@@ -1,9 +1,15 @@
-# Normalize text files to LF
+
+# Normalize ordinary source and documentation files
 * text=auto eol=lf
 
-# Binary assets
+# Preserve original experimental dataset bytes
+data/**/*.csv -text
+
+# Binary graphical assets
 *.png binary
 *.jpg binary
 *.jpeg binary
+*.webp binary
 *.ttf binary
 *.ico binary
+*.pdf binary

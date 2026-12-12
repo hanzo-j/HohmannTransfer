@@ -1,3 +1,0 @@
-mission,time_step_s,error_km,period_days,note
-Earth -> Mars,3600,7.1120838579999997e-06,517.83029999999997,Nominal
-"Test, trajectory",7200,1.2345678901234567,,"Contains ""quotes"""

@@ -62,12 +62,12 @@ def load_data(data_dir):
 
 
 def regression(x, y):
-    """Fit log10(y) = p log10(x) + b and calculate R squared."""
+    """Fit log10(y) = q log10(x) + b and calculate R squared."""
     x, y = np.log10(x), np.log10(y)
-    p, b = np.polyfit(x, y, 1)
-    fitted = p*x + b
+    q, b = np.polyfit(x, y, 1)
+    fitted = q*x + b
     r2 = 1 - np.sum((y-fitted)**2)/np.sum((y-y.mean())**2)
-    return p, 10**b, r2
+    return q, 10**b, r2
 
 
 def verify(t, hashes):
@@ -83,9 +83,9 @@ def verify(t, hashes):
         e = c[error].to_numpy()
         require((e > 0).all(), f'{error}: nonpositive value')
         check_close(c[order].iloc[1:], np.log2(e[:-1]/e[1:]), f'{order}: mismatch')
-        p, coeff, r2 = regression(c.time_step_s.iloc[:6], e[:6])
+        q, coeff, r2 = regression(c.time_step_s.iloc[:6], e[:6])
         idx = c[error].idxmin()
-        lines.append(f'{error}: first-six fit p={p:.9g}, C={coeff:.9g}, R^2={r2:.9g}; minimum={c.loc[idx,error]:.9g} at {c.loc[idx,"time_step_s"]:.9g} s')
+        lines.append(f'{error}: first-six fit q={q:.9g}, C={coeff:.9g}, R^2={r2:.9g}; minimum={c.loc[idx,error]:.9g} at {c.loc[idx,"time_step_s"]:.9g} s')
     b = t['baseline']
     require(set(b.termination_reason) == {'Nominal time reached','Closest approach detected'}, 'Baseline termination reasons')
     nominal = b.loc[b.burn_multiplier == 1].iloc[0]
@@ -151,19 +151,19 @@ def make_figures(t, out):
                          'svg.hashsalt': 'hohmann-v07'})
     c=t['convergence'].sort_values('time_step_s',ascending=False)
     h=c.time_step_s.to_numpy()
-    for col, label, name in [('position_error_km','Final position error (km)','convergence_position'),('velocity_error_km_s','Final velocity error (km/s)','convergence_velocity')]:
+    for col, label, name in [('position_error_km','Terminal position error (km)','convergence_position'),('velocity_error_km_s','Terminal velocity error (km/s)','convergence_velocity')]:
         fig,ax=plt.subplots(figsize=(6.5,4.1),layout='constrained')
-        y=c[col].to_numpy(); p,C,r2=regression(h[:6],y[:6])
+        y=c[col].to_numpy(); q,C,r2=regression(h[:6],y[:6])
         ax.loglog(h,y,'o-',label='Measured RK4 error')
-        ax.loglog(h[:6],C*h[:6]**p,'--',label=f'Fit, trials 1–6 (p = {p:.4f})')
+        ax.loglog(h[:6],C*h[:6]**q,'--',label=f'Fit, trials 1–6 (q = {q:.4f})')
         ax.loglog(h[:6],y[0]*(h[:6]/h[0])**4,':',label='Fourth-order reference')
         idx=y.argmin(); ax.annotate(f'Minimum: {h[idx]:g} s',(h[idx],y[idx]),xytext=(-10,15),textcoords='offset points',ha='right',arrowprops={'arrowstyle':'-', 'lw':.7})
-        ax.set(xlabel='Integration timestep (s)',ylabel=label)
+        ax.set(xlabel='Integration time step (s)',ylabel=label)
         ax.grid(True,which='major',alpha=.25); ax.legend(); save(fig,out,name)
     fig,ax=plt.subplots(figsize=(6.5,4.1),layout='constrained')
     for col,label in [('max_relative_energy_error','Specific energy'),('max_relative_momentum_error','Specific angular momentum')]:
         ax.loglog(h,c[col],'o-',label=label)
-    ax.set(xlabel='Integration timestep (s)',ylabel='Maximum relative conservation error');ax.grid(alpha=.25);ax.legend();save(fig,out,'convergence_invariants')
+    ax.set(xlabel='Integration time step (s)',ylabel='Maximum relative conservation error');ax.grid(alpha=.25);ax.legend();save(fig,out,'convergence_invariants')
     for key,x,label in [('magnitude','burn_percent','Departure burn magnitude (%)'),('angle','angle_deg','Burn direction (°)'),('phase','offset_deg','Planetary phase offset (°)')]:
         d=t[key].sort_values(x); fig,ax=plt.subplots(figsize=(6.5,4.1),layout='constrained')
         ax.plot(d[x],d.nominal_separation_km/1e6,label='Nominal arrival')
@@ -176,7 +176,7 @@ def make_figures(t, out):
         ax.axhline(d.nominal_time_days.iloc[0],linestyle='--',label='Nominal arrival')
         ax.set(xlabel=label,ylabel='Elapsed time (days)');ax.grid(alpha=.25);ax.legend();save(fig,out,'sensitivity_'+key+'_time')
     g=t['coupled']; burns=np.arange(80,121); angles=np.arange(-30,31)
-    for col,label,name,factor,log in [('nominal_separation_km','Separation (million km)','coupled_nominal_separation',1e6,False),('search_minimum_separation_km','Separation (km, log scale; clipped below 10,000 km)','coupled_first_encounter_separation',1,True),('search_minimum_time_days','Elapsed time (days)','coupled_encounter_time',1,False),('search_minimum_relative_velocity_km_s','Relative velocity (km/s)','coupled_encounter_velocity',1,False)]:
+    for col,label,name,factor,log in [('nominal_separation_km','Separation (million km)','coupled_nominal_separation',1e6,False),('search_minimum_separation_km','Separation (km, log scale; clipped below 10,000 km)','coupled_first_encounter_separation',1,True),('search_minimum_time_days','Elapsed time (days)','coupled_encounter_time',1,False),('search_minimum_relative_velocity_km_s','Relative speed (km/s)','coupled_encounter_velocity',1,False)]:
         z=g.pivot(index='burn_angle_deg',columns='burn_percent',values=col).reindex(index=angles,columns=burns).to_numpy()/factor
         fig,ax=plt.subplots(figsize=(7.4,4.9),layout='constrained')
         kw={'norm':LogNorm(vmin=1e4,vmax=max(1e4*1.01,np.max(z)))} if log else {}

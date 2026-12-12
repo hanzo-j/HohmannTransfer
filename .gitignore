@@ -1,10 +1,21 @@
+
 # Build artifacts
 build/
+build-*/
 *.exe
 *.o
 *.obj
 *.dll
 *.a
+*.so
+*.lib
+*.pdb
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+
+# Distribution output
+dist/
 
 # Editor configuration
 .vscode/
@@ -13,8 +24,9 @@ build/
 .DS_Store
 Thumbs.db
 
-# Python virtual environment
+# Python virtual environments
 .venv/
+venv/
 
 # Python cache and temporary files
 __pycache__/
@@ -24,6 +36,6 @@ __pycache__/
 # Temporary experimental output
 data/exporter_test.csv
 
-# Release build and distribution output
-build-release/
-dist/
+# Debug output
+shader_debug.txt
+*.log
